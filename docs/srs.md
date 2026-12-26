@@ -2,8 +2,8 @@
 
 ## Bookstore Management System (BMS)
 
-**Document version:** 1.1\
-**Status:** Baseline for design and implementation\
+**Document version:** 1.2\
+**Status:** Draft\
 **Date:** 27 December 2026
 
 ------------------------------------------------------------------------
@@ -78,11 +78,12 @@ to the database.
 The system will provide: 1. User authentication and access control. 2.
 User, role, and permission management. 3. Product and category
 management. 4. Inventory and stock movement management. 5. Sales
-processing and receipt records. 6. Cash and M-Pesa payment recording. 7.
-Customer record management, with walk-in sales supported. 8. Discount
-application and approval. 9. Supplier management. 10. Purchase order
-management and goods receipt recording. 11. Returns and refunds. 12.
-Sales, inventory, and purchasing reports. 13. Audit logging.
+processing and generation of customer receipts. 6. Cash and M-Pesa
+payment recording. 7. Customer record management, with walk-in sales
+supported. 8. Discount application and approval. 9. Supplier management.
+10. Purchase order management and goods receipt recording. 11. Returns
+and refunds. 12. Sales, inventory, and purchasing reports. 13. Audit
+logging.
 
 ### 2.3 User characteristics
 
@@ -215,6 +216,19 @@ implementation tasks and test cases.
     for each sale.
 -   **FR-035:** The system shall retain sale details, sale items,
     payment records, and the responsible cashier.
+-   **FR-080:** A Manager shall be able to cancel a sale that has not
+    been completed. The system shall record the reason, user, date, and
+    time of cancellation.
+-   **FR-081:** The system shall prevent a completed sale from being
+    cancelled through the pre-completion cancellation workflow. A
+    completed sale must be handled through the returns and refunds
+    workflow.
+-   **FR-082:** The system shall generate a receipt for each completed
+    sale, showing the transaction reference, date and time, items,
+    quantities, prices, discounts, total, payment method or methods, and
+    amount paid.
+-   **FR-083:** Authorized staff shall be able to view and reprint a
+    receipt for a completed sale.
 
 ### 3.6 Customer management and walk-in sales
 
@@ -269,6 +283,11 @@ implementation tasks and test cases.
     required.
 -   **FR-057:** The system shall prevent users without the required
     permission from applying or approving discounts.
+-   **FR-084:** The Administrator shall be able to configure the maximum
+    discount limit that a Cashier may apply without Manager approval.
+-   **FR-085:** The system shall record changes to the cashier discount
+    limit in the audit log, including the Administrator who made the
+    change and the previous and new values.
 
 ### 3.10 Suppliers
 
@@ -308,8 +327,8 @@ implementation tasks and test cases.
     before they are added back to sellable stock.
 -   **FR-073:** A Manager shall approve or reject a return requiring a
     refund.
--   **FR-074:** Only a Manager or Administrator with the required
-    permission shall approve a refund.
+-   **FR-074:** Only a Manager shall approve a refund. Administrator
+    status alone does not grant refund approval authority.
 -   **FR-075:** The system shall record refund amount, method, status,
     approver, and related return and sale.
 -   **FR-076:** The system shall update stock only when the returned
@@ -318,8 +337,6 @@ implementation tasks and test cases.
 
 ### 3.13 Additional transaction and audit requirements
 
--   **FR-058:** The system shall support walk-in sales without requiring
-    customer registration.
 -   **FR-077:** The system shall maintain an audit log for sensitive
     operations, including user and permission changes, stock
     adjustments, discount approvals, refunds, and relevant transaction
@@ -328,79 +345,53 @@ implementation tasks and test cases.
     audited action, the action performed, and its date and time.
 -   **FR-079:** Authorized users shall be able to view relevant audit
     records according to their permissions.
+-   **FR-086:** The system shall reject a return quantity that exceeds
+    the quantity sold minus quantities already returned and approved for
+    that sale item.
+-   **FR-087:** The system shall reject a refund amount that exceeds the
+    amount successfully paid for the related sale minus previous
+    successful refunds.
+-   **FR-088:** The system shall reject a goods receipt quantity that
+    exceeds the outstanding quantity on the related purchase order item.
+-   **FR-089:** The system shall prevent a sale from being marked
+    completed unless the total of its successful payments equals the
+    sale total. Multiple payment records may be used to meet the total.
+-   **FR-090:** The system shall prevent a Manager from approving their
+    own discount exception, return, or refund request. A different
+    authorized Manager must perform the approval.
 
 ------------------------------------------------------------------------
 
 ## 4. User roles and access control
 
-The following is the initial permission baseline. All permissions must
-be checked by the backend.
+The following is the initial permission baseline. All permissions must be
+checked by the backend. Approval authority is explicit: only a Manager may
+approve exceptional discounts, returns requiring approval, and refunds.
+Administrator status alone does not grant approval authority for these
+workflows. A Manager must not approve their own request.
 
-  -----------------------------------------------------------------------------
-  Function        Administrator   Manager         Cashier        Inventory
-                                                                 Staff
-  --------------- --------------- --------------- -------------- --------------
-  Manage users    Yes             No              No             No
-  and roles                                                      
-
-  Manage system   Yes             No              No             No
-  configuration                                                  
-
-  Manage products Yes             Yes, as         No             Yes
-  and categories                  authorized                     
-
-  View current    Yes             Yes             Sale-related   Yes
-  stock                                           availability   
-
-  Adjust stock    Yes             Yes, with       No             Authorized
-                                  authorization                  workflow
-
-  View inventory  Yes             Yes             No             No
-  reports                                                        
-
-  Process sales   Yes, if         Yes             Yes            No
-                  assigned                                       
-
-  Record payments Yes, if         Yes             Yes            No
-                  assigned                                       
-
-  Apply permitted Yes             Yes             Limited        No
-  discounts                                                      
-
-  Approve         Yes             Yes             No             No
-  exceptional                                                    
-  discounts                                                      
-
-  Manage customer Yes             Yes             Yes            No
-  records                                                        
-
-  Manage          Yes             Yes             No             Yes
-  suppliers and                                                  
-  purchase orders                                                
-
-  Record goods    Yes             Yes             No             Yes
-  receipts                                                       
-
-  Initiate        Yes, if         Yes             Yes            No
-  returns         assigned                                       
-
-  Approve refunds Yes             Yes             No             No
-
-  View sales      Yes             Yes             No, unless     No
-  reports                                         separately     
-                                                  authorized     
-
-  View purchasing Yes             Yes             No             No
-  reports                                                        
-
-  View audit      Yes             Authorized      No             No
-  records                                                        
-  -----------------------------------------------------------------------------
-
-A role may be granted additional permissions by an Administrator where
-the business requires it. The system must not infer authorization merely
-because a user can see a frontend control.
-
+| Function | Administrator | Manager | Cashier | Inventory Staff |
+|---|---|---|---|---|
+| Manage users and roles | Yes | No | No | No |
+| Manage system configuration, including cashier discount limit | Yes | No | No | No |
+| Manage products and categories | Yes | Yes, as authorized | No | Yes |
+| View current stock | Yes | Yes | Sale-related availability | Yes |
+| Adjust stock | Yes | Yes, with authorization | No | Authorized workflow |
+| View inventory reports | Yes | Yes | No | No |
+| Process sales | Yes, if assigned | Yes | Yes | No |
+| Cancel an uncompleted sale | No | Yes | No | No |
+| Record payments | Yes, if assigned | Yes | Yes | No |
+| Apply permitted discounts | Yes | Yes | Limited | No |
+| Approve exceptional discounts | No | Yes, except own request | No | No |
+| Manage customer records | Yes | Yes | Yes | No |
+| Manage suppliers and purchase orders | Yes | Yes | No | Yes |
+| Record goods receipts | Yes | Yes | No | Yes |
+| Initiate returns | Yes, if assigned | Yes | Yes | No |
+| Approve returns requiring approval | No | Yes, except own request | No | No |
+| Approve refunds | No | Yes, except own request | No | No |
+| View sales reports | Yes | Yes | No, unless separately authorized | No |
+| View purchasing reports | Yes | Yes | No | No |
+| View audit records | Yes | Authorized | No | No |
 ------------------------------------------------------------------------
 
 ## 5. Business rules
@@ -418,12 +409,16 @@ because a user can see a frontend control.
     each adjustment must have a recorded reason.
 -   **BR-008:** A refund must be linked to an existing completed sale
     and an approved return.
--   **BR-009:** Refund approval is restricted to a Manager or an
-    Administrator with the required permission.
+-   **BR-009:** Exceptional discount approval, return approval where
+    required, and refund approval are restricted to a Manager.
+    Administrator status alone does not grant this approval authority.
 -   **BR-010:** Inventory reports are restricted to Managers and
     Administrators.
 -   **BR-011:** Cashiers may apply discounts only within the configured
-    limit. Discounts above that limit require Manager approval.
+    limit. Discounts above that limit require approval by a different
+    Manager. The Administrator alone configures the limit and cannot
+    approve an exceptional discount solely by virtue of the
+    Administrator role.
 -   **BR-012:** M-Pesa payments must be verified before being marked
     successful.
 -   **BR-013:** A purchase order must reference a valid supplier.
@@ -436,6 +431,26 @@ because a user can see a frontend control.
 -   **BR-017:** Historical sales, payments, purchases, returns, refunds,
     and stock movements must be retained for audit and reporting.
 -   **BR-018:** Sensitive operations must be recorded in the audit log.
+-   **BR-019:** A return quantity must not exceed the quantity
+    originally sold less quantities already returned and approved for
+    the same sale item.
+-   **BR-020:** The total of successful refunds must not exceed the
+    total successfully paid for the related sale.
+-   **BR-021:** The quantity received for a purchase order item must not
+    exceed its outstanding ordered quantity.
+-   **BR-022:** A sale may be completed only when successful payment
+    totals equal the sale total. Multiple payment records may be
+    combined to settle a sale.
+-   **BR-023:** A Manager must not approve their own discount exception,
+    return, or refund request. Approval must be performed by a different
+    authorized Manager.
+-   **BR-024:** Only an Administrator may change the configured Cashier
+    discount limit, and every change must be audited.
+-   **BR-025:** A sale may be cancelled through the cancellation
+    workflow only before completion. Completed sales must use the return
+    and refund workflow.
+-   **BR-026:** Every completed sale must have a generated receipt that
+    can be viewed or reprinted by authorized staff.
 
 ------------------------------------------------------------------------
 
@@ -566,6 +581,24 @@ following can be shown:
 14. Inventory reports are unavailable to Cashiers and Inventory Staff.
 15. Important sensitive actions appear in the audit log.
 16. Automated tests cover the main successful and rejected workflows.
+17. A Manager can cancel an uncompleted sale, while a completed sale
+    cannot use that cancellation workflow.
+18. A completed sale generates a receipt that authorized staff can view
+    and reprint.
+19. Only an Administrator can change the cashier discount limit, and the
+    change is audited.
+20. The system rejects over-returns, over-refunds, over-receipts,
+    payment totals that do not settle the sale, and self-approval
+    attempts.
+21. A Manager can cancel an uncompleted sale, while a completed sale
+    cannot use that cancellation workflow.
+22. A completed sale generates a receipt that authorized staff can view
+    and reprint.
+23. Only an Administrator can change the cashier discount limit, and the
+    change is audited.
+24. The system rejects over-returns, over-refunds, over-receipts,
+    payment totals that do not settle the sale, and self-approval
+    attempts.
 
 ------------------------------------------------------------------------
 
@@ -597,10 +630,12 @@ until a newer version is accepted.
 
 ## 12. Approval
 
-  Role                      Name             Approval
-  ------------------------- ---------------- ----------
-  Project owner             Ted              Pending
-  Business representative   To be assigned   Pending
-  Technical reviewer        To be assigned   Pending
+This document is a draft and has not yet been formally approved.
+
+| Role | Name | Approval |
+|---|---|---|
+| Project owner | Ted | Pending |
+| Business representative | To be assigned | Pending |
+| Technical reviewer | To be assigned | Pending |
 
 **End of document**
