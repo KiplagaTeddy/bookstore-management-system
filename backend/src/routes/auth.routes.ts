@@ -1,5 +1,6 @@
 import { Router } from 'express';
-import { login, SESSION_MS } from '../services/auth.service.js';
+import { requireAuth } from '../middleware/auth.js';
+import { login, logout, SESSION_MS } from '../services/auth.service.js';
 
 export const authRouter = Router();
 
@@ -25,4 +26,15 @@ authRouter.post('/login', async (req, res) => {
     maxAge: SESSION_MS,
   });
   res.json({ message: 'Logged in' });
+});
+
+authRouter.get('/me', requireAuth, (_req, res) => {
+  res.json(res.locals.user);
+});
+
+authRouter.post('/logout', (req, res) => {
+  const token = req.cookies.session;
+  if (typeof token === 'string') logout(token);
+  res.clearCookie('session');
+  res.json({ message: 'Logged out' });
 });
