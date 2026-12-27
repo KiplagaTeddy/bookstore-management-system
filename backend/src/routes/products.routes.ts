@@ -22,6 +22,33 @@ productsRouter.get('/', requireAuth, (req, res) => {
   res.json(products);
 });
 
+productsRouter.get('/low-stock', requireAuth, requirePermission('inventory.reports.view'), (_req, res) => {
+  const products = db
+    .prepare(
+      `SELECT product_id, sku, product_name, quantity_in_stock, reorder_level
+       FROM products
+       WHERE is_active = 1 AND quantity_in_stock <= reorder_level
+       ORDER BY quantity_in_stock`,
+    )
+    .all();
+
+  res.json(products);
+});
+
+productsRouter.get('/:id/movements', requireAuth, requirePermission('inventory.reports.view'), (req, res) => {
+  const movements = db
+    .prepare(
+      `SELECT m.movement_date, m.movement_type, m.quantity_change, m.reason, u.full_name AS performed_by
+       FROM stock_movements m
+       JOIN users u ON u.user_id = m.performed_by
+       WHERE m.product_id = ?
+       ORDER BY m.stock_movement_id DESC`,
+    )
+    .all(Number(req.params.id));
+
+  res.json(movements);
+});
+
 productsRouter.post('/', requireAuth, requirePermission('products.manage'), (req, res) => {
   const { categoryId, sku, name, type, priceMinor } = req.body ?? {};
 

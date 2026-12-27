@@ -7,6 +7,8 @@ import { usersRouter } from './routes/users.routes.js';
 import { categoriesRouter } from './routes/categories.routes.js';
 import { productsRouter } from './routes/products.routes.js';
 import { adjustmentsRouter } from './routes/adjustments.routes.js';
+import { suppliersRouter } from './routes/suppliers.routes.js';
+import { purchaseOrdersRouter } from './routes/purchase-orders.routes.js';
 
 export const app = express();
 const port = Number(process.env.PORT) || 3000;
@@ -25,6 +27,8 @@ app.use('/api/users', usersRouter);
 app.use('/api/categories', categoriesRouter);
 app.use('/api/products', productsRouter);
 app.use('/api/adjustments', adjustmentsRouter);
+app.use('/api/suppliers', suppliersRouter);
+app.use('/api/purchase-orders', purchaseOrdersRouter);
 app.use(notFound);
 app.use(errorHandler);
 
