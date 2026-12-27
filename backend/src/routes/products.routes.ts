@@ -70,3 +70,53 @@ productsRouter.post('/', requireAuth, requirePermission('products.manage'), (req
     throw err;
   }
 });
+productsRouter.patch('/:id', requireAuth, requirePermission('products.manage'), (req, res) => {
+  const productId = Number(req.params.id);
+  const { name, priceMinor, isActive } = req.body ?? {};
+
+  if (
+    !Number.isInteger(productId) ||
+    (name !== undefined && (typeof name !== 'string' || !name.trim())) ||
+    (priceMinor !== undefined && (!Number.isSafeInteger(priceMinor) || priceMinor < 0)) ||
+    (isActive !== undefined && typeof isActive !== 'boolean')
+  ) {
+    res.status(400).json({ error: 'Check the product ID, name, price and status' });
+    return;
+  }
+
+  const save = db.transaction(() => {
+    const before = db
+      .prepare('SELECT product_name, selling_price_minor, is_active FROM products WHERE product_id = ?')
+      .get(productId);
+
+    if (!before) return false;
+
+    // COALESCE keeps the old value when a field was not sent
+    db.prepare(
+      `UPDATE products
+       SET product_name = COALESCE(?, product_name),
+           selling_price_minor = COALESCE(?, selling_price_minor),
+           is_active = COALESCE(?, is_active)
+       WHERE product_id = ?`,
+    ).run(
+      name?.trim() ?? null,
+      priceMinor ?? null,
+      isActive === undefined ? null : Number(isActive),
+      productId,
+    );
+
+    db.prepare(
+      `INSERT INTO audit_logs (user_id, action, entity_type, entity_id, details)
+       VALUES (?, 'product.updated', 'product', ?, ?)`,
+    ).run(res.locals.user.user_id, productId, JSON.stringify({ before, changes: { name, priceMinor, isActive } }));
+
+    return true;
+  });
+
+  if (!save()) {
+    res.status(404).json({ error: 'Product not found' });
+    return;
+  }
+
+  res.json({ productId });
+});

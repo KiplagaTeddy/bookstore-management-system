@@ -6,6 +6,7 @@ import cookieParser from 'cookie-parser';
 import { usersRouter } from './routes/users.routes.js';
 import { categoriesRouter } from './routes/categories.routes.js';
 import { productsRouter } from './routes/products.routes.js';
+import { adjustmentsRouter } from './routes/adjustments.routes.js';
 
 export const app = express();
 const port = Number(process.env.PORT) || 3000;
@@ -23,6 +24,7 @@ app.use('/api/auth', authRouter);
 app.use('/api/users', usersRouter);
 app.use('/api/categories', categoriesRouter);
 app.use('/api/products', productsRouter);
+app.use('/api/adjustments', adjustmentsRouter);
 app.use(notFound);
 app.use(errorHandler);
 
