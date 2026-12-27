@@ -1,8 +1,7 @@
 import { Router } from 'express';
 import { db } from '../config/database.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
-import { createUser } from '../services/users.service.js';
-
+import { createUser, setUserActive } from '../services/users.service.js';
 
 export const usersRouter = Router();
 
@@ -50,4 +49,26 @@ usersRouter.post('/', requireAuth, requirePermission('users.manage'), async (req
     }
     throw err;
   }
+});
+
+usersRouter.patch('/:id/active', requireAuth, requirePermission('users.manage'), (req, res) => {
+  const userId = Number(req.params.id);
+  const { isActive } = req.body ?? {};
+
+  if (!Number.isInteger(userId) || typeof isActive !== 'boolean') {
+    res.status(400).json({ error: 'A user ID and isActive (true or false) are required' });
+    return;
+  }
+
+  if (userId === res.locals.user.user_id) {
+    res.status(400).json({ error: 'You cannot change your own status' });
+    return;
+  }
+
+  if (!setUserActive(userId, isActive, res.locals.user.user_id)) {
+    res.status(404).json({ error: 'User not found' });
+    return;
+  }
+
+  res.json({ userId, isActive });
 });

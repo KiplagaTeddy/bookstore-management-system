@@ -28,3 +28,26 @@ export async function createUser(user: NewUser, createdBy: number): Promise<numb
 
   return save();
 }
+
+export function setUserActive(userId: number, isActive: boolean, changedBy: number): boolean {
+  const save = db.transaction(() => {
+    const result = db
+      .prepare('UPDATE users SET is_active = ? WHERE user_id = ?')
+      .run(isActive ? 1 : 0, userId);
+
+    if (result.changes === 0) return false;
+
+    if (!isActive) {
+      db.prepare('DELETE FROM sessions WHERE user_id = ?').run(userId);
+    }
+
+    db.prepare(
+      `INSERT INTO audit_logs (user_id, action, entity_type, entity_id)
+       VALUES (?, ?, 'user', ?)`,
+    ).run(changedBy, isActive ? 'user.activated' : 'user.deactivated', userId);
+
+    return true;
+  });
+
+  return save();
+}
