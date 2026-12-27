@@ -488,6 +488,13 @@ VALUES
     ('Cashier', 'Processes customer sales and payments'),
     ('Inventory Staff', 'Manages products, stock and purchasing');
 
+CREATE TABLE sessions (
+    token_hash TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    expires_at INTEGER NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 -- =====================================================
 -- END OF SCHEMA
 -- =====================================================
