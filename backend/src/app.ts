@@ -1,6 +1,7 @@
 import express from 'express';
 import { notFound, errorHandler } from './middleware/errors.js';
 import { db } from './config/database.js';
+import { authRouter } from './routes/auth.routes.js';
 
 export const app = express();
 const port = Number(process.env.PORT) || 3000;
@@ -11,6 +12,8 @@ app.get('/api/health', (_req, res) => {
   db.prepare('SELECT 1').get();
   res.json({ status: 'ok', database: 'connected' });
 });
+
+app.use('/api/auth', authRouter);
 
 app.use(notFound);
 app.use(errorHandler);

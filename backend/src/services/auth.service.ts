@@ -1,0 +1,28 @@
+import { createHash, randomBytes } from 'node:crypto';
+import { db } from '../config/database.js';
+import { hashPassword, verifyPassword } from '../utils/password.js';
+
+export const SESSION_MS = 8 * 60 * 60 * 1000;
+
+// Checked when the email is unknown, so both failures take similar time
+const dummyHash = await hashPassword(randomBytes(32).toString('hex'));
+
+type UserRow = { user_id: number; password_hash: string; is_active: number };
+
+export async function login(email: string, password: string): Promise<string | null> {
+  const user = db
+    .prepare('SELECT user_id, password_hash, is_active FROM users WHERE email = ?')
+    .get(email.trim().toLowerCase()) as UserRow | undefined;
+
+  const matches = await verifyPassword(password, user?.password_hash ?? dummyHash);
+  if (!user || !matches || user.is_active !== 1) return null;
+
+  const token = randomBytes(32).toString('hex');
+  const tokenHash = createHash('sha256').update(token).digest('hex');
+  const expiresAt = Math.floor((Date.now() + SESSION_MS) / 1000);
+
+  db.prepare('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)')
+    .run(tokenHash, user.user_id, expiresAt);
+
+  return token;
+}
