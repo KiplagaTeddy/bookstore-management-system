@@ -1,0 +1,72 @@
+import { Router } from 'express';
+import { db } from '../config/database.js';
+import { requireAuth, requirePermission } from '../middleware/auth.js';
+
+export const productsRouter = Router();
+
+const PRODUCT_TYPES = ['book', 'stationery', 'school_supply', 'office_supply'];
+
+productsRouter.get('/', requireAuth, (req, res) => {
+  const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
+  const pattern = `%${search}%`;
+
+  const products = db
+    .prepare(
+      `SELECT product_id, category_id, sku, product_name, selling_price_minor, quantity_in_stock
+       FROM products
+       WHERE is_active = 1 AND (product_name LIKE ? OR sku LIKE ?)
+       ORDER BY product_name`,
+    )
+    .all(pattern, pattern);
+
+  res.json(products);
+});
+
+productsRouter.post('/', requireAuth, requirePermission('products.manage'), (req, res) => {
+  const { categoryId, sku, name, type, priceMinor } = req.body ?? {};
+
+  if (
+    !Number.isInteger(categoryId) ||
+    typeof sku !== 'string' || !sku.trim() ||
+    typeof name !== 'string' || !name.trim() ||
+    !PRODUCT_TYPES.includes(type) ||
+    !Number.isSafeInteger(priceMinor) || priceMinor < 0
+  ) {
+    res.status(400).json({ error: 'Check the category, SKU, name, type and price' });
+    return;
+  }
+
+  const save = db.transaction(() => {
+    const result = db
+      .prepare(
+        `INSERT INTO products (category_id, sku, product_name, product_type, selling_price_minor)
+         VALUES (?, ?, ?, ?, ?)`,
+      )
+      .run(categoryId, sku.trim().toUpperCase(), name.trim(), type, priceMinor);
+
+    const productId = Number(result.lastInsertRowid);
+
+    db.prepare(
+      `INSERT INTO audit_logs (user_id, action, entity_type, entity_id)
+       VALUES (?, 'product.created', 'product', ?)`,
+    ).run(res.locals.user.user_id, productId);
+
+    return productId;
+  });
+
+  try {
+    res.status(201).json({ productId: save() });
+  } catch (err) {
+    const code = (err as { code?: string }).code;
+
+    if (code === 'SQLITE_CONSTRAINT_UNIQUE') {
+      res.status(409).json({ error: 'That SKU is already in use' });
+      return;
+    }
+    if (code === 'SQLITE_CONSTRAINT_FOREIGNKEY') {
+      res.status(400).json({ error: 'Unknown category' });
+      return;
+    }
+    throw err;
+  }
+});
