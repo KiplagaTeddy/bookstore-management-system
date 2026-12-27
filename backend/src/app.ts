@@ -3,6 +3,7 @@ import { notFound, errorHandler } from './middleware/errors.js';
 import { db } from './config/database.js';
 import { authRouter } from './routes/auth.routes.js';
 import cookieParser from 'cookie-parser';
+import { usersRouter } from './routes/users.routes.js';
 
 export const app = express();
 const port = Number(process.env.PORT) || 3000;
@@ -17,6 +18,7 @@ app.get('/api/health', (_req, res) => {
 });
 
 app.use('/api/auth', authRouter);
+app.use('/api/users', usersRouter);
 
 app.use(notFound);
 app.use(errorHandler);
