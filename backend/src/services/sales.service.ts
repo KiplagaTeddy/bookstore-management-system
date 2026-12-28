@@ -27,6 +27,7 @@ export function createCashSale(items: CartItem[], receivedMinor: number, cashier
     });
 
     const total = lines.reduce((sum, line) => sum + line.total, 0);
+    if (total === 0) throw new SaleError('A sale with a zero total cannot be processed');
     if (receivedMinor < total) throw new SaleError(`Not enough cash. The total is ${total}`);
 
     const receiptNumber = `R-${randomBytes(5).toString('hex').toUpperCase()}`;
@@ -60,6 +61,11 @@ export function createCashSale(items: CartItem[], receivedMinor: number, cashier
       `INSERT INTO payments (sale_id, payment_method, amount_minor, payment_status)
        VALUES (?, 'cash', ?, 'successful')`,
     ).run(saleId, total);
+
+    db.prepare(
+  `INSERT INTO audit_logs (user_id, action, entity_type, entity_id)
+   VALUES (?, 'sale.completed', 'sale', ?)`,
+).run(cashierId, saleId);
 
     return { saleId, receiptNumber, totalMinor: total, changeMinor: receivedMinor - total };
   });

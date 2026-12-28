@@ -13,10 +13,12 @@ salesRouter.post('/', requirePermission('payments.record'), (req, res) => {
   if (
     !Array.isArray(items) || items.length === 0 ||
     !items.every(
-      (item) => Number.isInteger(item?.productId) && Number.isSafeInteger(item.quantity) && item.quantity > 0,
+      (item) =>
+  Number.isSafeInteger(item?.productId) && item.productId > 0 &&
+  Number.isSafeInteger(item.quantity) && item.quantity > 0,
     ) ||
     new Set(items.map((item) => item.productId)).size !== items.length ||
-    !Number.isSafeInteger(receivedMinor)
+    !Number.isSafeInteger(receivedMinor) || receivedMinor < 0
   ) {
     res.status(400).json({ error: 'List each product once, with a quantity, and give the cash received' });
     return;
@@ -36,7 +38,11 @@ salesRouter.post('/', requirePermission('payments.record'), (req, res) => {
 salesRouter.get('/:id', (req, res) => {
   const saleId = Number(req.params.id);
   const sale = db
-    .prepare('SELECT sale_id, receipt_number, total_amount_minor, sale_status FROM sales WHERE sale_id = ?')
+    .prepare(
+  `SELECT sale_id, receipt_number, sale_date, subtotal_minor,
+          discount_total_minor, total_amount_minor, sale_status
+   FROM sales WHERE sale_id = ?`,
+)
     .get(saleId) as object | undefined;
 
   if (!sale) {
@@ -46,11 +52,19 @@ salesRouter.get('/:id', (req, res) => {
 
   const items = db
     .prepare(
-      `SELECT p.product_name, i.quantity, i.unit_price_minor, i.line_total_minor
+      `SELECT p.product_name, i.quantity, i.unit_price_minor, i.discount_amount_minor, i.line_total_minor
        FROM sale_items i JOIN products p ON p.product_id = i.product_id
        WHERE i.sale_id = ?`,
     )
     .all(saleId);
 
-  res.json({ ...sale, items });
+  const payments = db
+  .prepare(
+    `SELECT payment_method, amount_minor
+     FROM payments
+     WHERE sale_id = ? AND payment_status = 'successful'`,
+  )
+  .all(saleId);
+
+res.json({ ...sale, items, payments });
 });
