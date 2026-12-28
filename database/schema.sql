@@ -158,7 +158,9 @@ CREATE TABLE IF NOT EXISTS sale_items (
         CHECK (discount_amount_minor >= 0),
 
     discount_approved_by INTEGER,
-    discount_reason TEXT,
+        product_name_snapshot TEXT
+        CHECK (product_name_snapshot IS NULL OR
+               length(trim(product_name_snapshot)) > 0),
 
     line_total_minor INTEGER NOT NULL
         CHECK (line_total_minor >= 0),
@@ -199,7 +201,9 @@ CREATE TABLE IF NOT EXISTS payments (
         )),
 
     mpesa_reference TEXT,
-    provider_transaction_id TEXT,
+        cash_received_minor INTEGER
+        CHECK (cash_received_minor IS NULL OR
+               (payment_method = 'cash' AND cash_received_minor >= amount_minor)),
 
     payment_date TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
 

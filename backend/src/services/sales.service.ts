@@ -23,7 +23,12 @@ export function createCashSale(items: CartItem[], receivedMinor: number, cashier
         throw new SaleError(`Only ${product.quantity_in_stock} of ${product.product_name} in stock`);
       }
 
-      return { ...item, price: product.selling_price_minor, total: item.quantity * product.selling_price_minor };
+      return {
+  ...item,
+  name: product.product_name,
+  price: product.selling_price_minor,
+  total: item.quantity * product.selling_price_minor,
+};
     });
 
     const total = lines.reduce((sum, line) => sum + line.total, 0);
@@ -43,10 +48,11 @@ export function createCashSale(items: CartItem[], receivedMinor: number, cashier
     for (const line of lines) {
       const saleItemId = db
         .prepare(
-          `INSERT INTO sale_items (sale_id, product_id, quantity, unit_price_minor, line_total_minor)
-           VALUES (?, ?, ?, ?, ?)`,
-        )
-        .run(saleId, line.productId, line.quantity, line.price, line.total).lastInsertRowid;
+  `INSERT INTO sale_items
+     (sale_id, product_id, product_name_snapshot, quantity, unit_price_minor, line_total_minor)
+   VALUES (?, ?, ?, ?, ?, ?)`,
+)
+.run(saleId, line.productId, line.name, line.quantity, line.price, line.total).lastInsertRowid;
 
       db.prepare('UPDATE products SET quantity_in_stock = quantity_in_stock - ? WHERE product_id = ?')
         .run(line.quantity, line.productId);
@@ -58,9 +64,9 @@ export function createCashSale(items: CartItem[], receivedMinor: number, cashier
     }
 
     db.prepare(
-      `INSERT INTO payments (sale_id, payment_method, amount_minor, payment_status)
-       VALUES (?, 'cash', ?, 'successful')`,
-    ).run(saleId, total);
+  `INSERT INTO payments (sale_id, payment_method, amount_minor, cash_received_minor, payment_status)
+   VALUES (?, 'cash', ?, ?, 'successful')`,
+).run(saleId, total, receivedMinor);
 
     db.prepare(
   `INSERT INTO audit_logs (user_id, action, entity_type, entity_id)
