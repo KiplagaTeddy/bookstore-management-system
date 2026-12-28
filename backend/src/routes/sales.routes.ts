@@ -39,8 +39,8 @@ salesRouter.get('/:id', (req, res) => {
   const saleId = Number(req.params.id);
   const sale = db
     .prepare(
-  `SELECT COALESCE(i.product_name_snapshot, p.product_name) AS product_name,
-       i.quantity, i.unit_price_minor, i.discount_amount_minor, i.line_total_minor
+  `SELECT sale_id, receipt_number, sale_date, subtotal_minor,
+          discount_total_minor, total_amount_minor, sale_status
    FROM sales WHERE sale_id = ?`,
 )
     .get(saleId) as object | undefined;
@@ -52,10 +52,11 @@ salesRouter.get('/:id', (req, res) => {
 
   const items = db
     .prepare(
-      `SELECT p.product_name, i.quantity, i.unit_price_minor, i.discount_amount_minor, i.line_total_minor
-       FROM sale_items i JOIN products p ON p.product_id = i.product_id
-       WHERE i.sale_id = ?`,
-    )
+  `SELECT COALESCE(i.product_name_snapshot, p.product_name) AS product_name,
+          i.quantity, i.unit_price_minor, i.discount_amount_minor, i.line_total_minor
+   FROM sale_items i JOIN products p ON p.product_id = i.product_id
+   WHERE i.sale_id = ?`,
+)
     .all(saleId);
 
   const payments = db
