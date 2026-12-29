@@ -2,9 +2,9 @@
 
 ## Bookstore Management System (BMS)
 
-**Document version:** 1.2\
+**Document version:** 1.3\
 **Status:** Draft\
-**Date:** 27 December 2026
+**Date:** 30 December 2026
 
 ------------------------------------------------------------------------
 
@@ -199,6 +199,11 @@ implementation tasks and test cases.
     adjustments with a reason.
 -   **FR-028:** The system shall restrict inventory reports to Managers
     and Administrators.
+-   **FR-091:** A stock adjustment request shall be approved by a
+    Manager before it changes stock. A Manager must not approve a request
+    that they personally submitted.
+-   **FR-092:** Administrators may submit stock adjustment requests but
+    shall not approve them.
 
 ### 3.5 Sales processing
 
@@ -374,19 +379,20 @@ workflows. A Manager must not approve their own request.
 |---|---|---|---|---|
 | Manage users and roles | Yes | No | No | No |
 | Manage system configuration, including cashier discount limit | Yes | No | No | No |
-| Manage products and categories | Yes | Yes, as authorized | No | Yes |
+| Manage products and categories | Yes | Only through explicitly defined authorization rules | No | Yes |
 | View current stock | Yes | Yes | Sale-related availability | Yes |
-| Adjust stock | Yes | Yes, with authorization | No | Authorized workflow |
+| Submit stock adjustment requests | Yes | Yes | No | Yes |
+| Approve stock adjustment requests | No | Yes, except own request | No | No |
 | View inventory reports | Yes | Yes | No | No |
-| Process sales | Yes, if assigned | Yes | Yes | No |
+| Process sales | No by default | Yes | Yes | No |
 | Cancel an uncompleted sale | No | Yes | No | No |
-| Record payments | Yes, if assigned | Yes | Yes | No |
+| Record payments | No by default | Yes | Yes | No |
 | Apply permitted discounts | Yes | Yes | Limited | No |
 | Approve exceptional discounts | No | Yes, except own request | No | No |
 | Manage customer records | Yes | Yes | Yes | No |
 | Manage suppliers and purchase orders | Yes | Yes | No | Yes |
 | Record goods receipts | Yes | Yes | No | Yes |
-| Initiate returns | Yes, if assigned | Yes | Yes | No |
+| Initiate returns | No by default | Yes | Yes | No |
 | Approve returns requiring approval | No | Yes, except own request | No | No |
 | Approve refunds | No | Yes, except own request | No | No |
 | View sales reports | Yes | Yes | No, unless separately authorized | No |
@@ -451,6 +457,9 @@ workflows. A Manager must not approve their own request.
     and refund workflow.
 -   **BR-026:** Every completed sale must have a generated receipt that
     can be viewed or reprinted by authorized staff.
+-   **BR-027:** Stock adjustments require approval by a Manager other
+    than the person who submitted the request. Administrator status alone
+    does not grant this approval authority.
 
 ------------------------------------------------------------------------
 
@@ -576,8 +585,8 @@ following can be shown:
     confirmed quantities.
 12. Returns are linked to completed sales and follow the approval and
     inspection workflow.
-13. Refund approval is restricted to authorized Managers or
-    Administrators.
+13. Refund approval is restricted to authorized Managers.
+    Administrator status alone does not grant it.
 14. Inventory reports are unavailable to Cashiers and Inventory Staff.
 15. Important sensitive actions appear in the audit log.
 16. Automated tests cover the main successful and rejected workflows.
