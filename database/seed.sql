@@ -48,8 +48,7 @@ VALUES
 
 -- -----------------------------------------------------
 -- 2. ADMINISTRATOR PERMISSIONS
--- Administrator receives every defined permission.
--- -----------------------------------------------------
+-- Administrator receives no sales or approval permissions.-- -----------------------------------------------------
 
 INSERT OR IGNORE INTO role_permissions
 (role_id, permission_id)
@@ -58,8 +57,11 @@ SELECT
     p.permission_id
 FROM roles r
 CROSS JOIN permissions p
-WHERE r.role_name = 'Administrator';
-
+WHERE r.role_name = 'Administrator'
+  AND p.permission_name NOT IN (
+    'sales.create', 'sales.cancel', 'payments.record', 'returns.process',
+    'discounts.approve', 'refunds.approve', 'inventory.adjust'
+  );
 -- -----------------------------------------------------
 -- 3. MANAGER PERMISSIONS
 -- -----------------------------------------------------
@@ -72,6 +74,7 @@ SELECT
 FROM roles r
 JOIN permissions p
 ON p.permission_name IN (
+    'inventory.manage',
     'inventory.reports.view',
     'inventory.adjust',
     'sales.create',
