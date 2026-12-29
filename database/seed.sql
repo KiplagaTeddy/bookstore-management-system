@@ -48,8 +48,8 @@ VALUES
 
 -- -----------------------------------------------------
 -- 2. ADMINISTRATOR PERMISSIONS
--- Administrator receives no sales or approval permissions.-- -----------------------------------------------------
-
+-- Administrator receives no sales or approval permissions.
+-- -----------------------------------------------------
 INSERT OR IGNORE INTO role_permissions
 (role_id, permission_id)
 SELECT

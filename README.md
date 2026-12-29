@@ -137,17 +137,27 @@ sqlite3 -readonly database/bookstore.db "SELECT name FROM sqlite_master WHERE ty
 
 If both names appear, there is nothing to do. If one or none appears, apply it.
 
+Migration 003:
+
+```bash
+sqlite3 -readonly database/bookstore.db "SELECT r.role_name, p.permission_name FROM role_permissions rp JOIN roles r USING (role_id) JOIN permissions p USING (permission_id) WHERE (r.role_name='Administrator' AND p.permission_name IN ('sales.create','sales.cancel','payments.record','returns.process','discounts.approve','refunds.approve','inventory.adjust')) OR (r.role_name='Manager' AND p.permission_name='inventory.manage');"
+```
+
+If the only line is `Manager|inventory.manage`, it is applied. Any `Administrator` line, or no `Manager` line, means it still needs to run.
+
 ### 3. Apply what is missing, in this order
 
 ```bash
 sqlite3 -bail database/bookstore.db ".read database/migrations/001_receipt_snapshots.sql"
 sqlite3 -bail database/bookstore.db ".read database/migrations/002_missing_tables.sql"
+sqlite3 -bail database/bookstore.db ".read database/migrations/003_role_permissions.sql"
 ```
 
 Always use `-bail`, which stops at the first error.
 
 - **001** adds `payments.cash_received_minor` and `sale_items.product_name_snapshot`. Old sale items receive the product's *current* name. Old payments keep an empty cash-received value. It can only run once.
 - **002** creates `sessions` and `stock_adjustments` if they are missing. It is safe to repeat, but it does not repair a table that exists with the wrong columns.
+- **003** removes sales and approval permissions from Administrators and gives Managers `inventory.manage`. It is safe to repeat.
 
 ### 4. Verify
 
@@ -175,6 +185,12 @@ unset ADMIN_NAME ADMIN_EMAIL ADMIN_PASSWORD
 You should see `Administrator created`. Use a password of at least 8 characters; the script does not check this.
 
 This script does **not** read `.env`. It uses `../database/bookstore.db` unless `DATABASE_PATH` is set in your terminal.
+
+The Administrator cannot make sales. To sell, create a Cashier or Manager account: log in as the Administrator and send `POST /api/users`.
+
+```json
+{ "fullName": "Cashier Name", "email": "cashier@example.com", "password": "a-strong-password", "roleName": "Cashier" }
+```
 
 ## Environment variables
 
@@ -276,11 +292,13 @@ Main permissions from `seed.sql`, for the features built so far:
 |---|---|---|---|---|
 | `users.manage` | Yes | | | |
 | `products.manage`, `categories.manage` | Yes | | | Yes |
-| `inventory.manage` | Yes | | | Yes |
-| `inventory.adjust` | Yes | Yes | | |
+| `inventory.manage` | Yes | Yes | | Yes |
+| `inventory.adjust` | | Yes | | |
 | `inventory.reports.view` | Yes | Yes | | |
 | `suppliers.manage`, `purchase_orders.manage`, `goods_receipts.record` | Yes | Yes | | Yes |
-| `sales.create`, `payments.record` | Yes | Yes | Yes | |
+| `sales.create`, `payments.record` | | Yes | Yes | |
+
+Administrators can submit stock adjustment requests but cannot approve them.
 
 Only a user with the **Manager** role can review a stock adjustment, and nobody can review their own request. Testing that flow needs at least two users. Add users with `POST /api/users`.
 
@@ -294,8 +312,9 @@ Cash sales were tested by hand on a database copy: a valid sale, insufficient ca
 
 ## Known limitations and upcoming work
 
-- Seeded Administrators have `discounts.approve` and `refunds.approve`, which conflicts with the SRS.
-- Managers lack `inventory.manage`, so they cannot request or list stock adjustments.
+- An Administrator can create a Manager account and use it to approve, which gets round the separation of duties.
+- There is no permission yet for approving returns.
+- `docs/srs.md` does not yet reflect the latest role decisions.
 - Seeded stock has no matching stock movements.
 - No login-attempt limit and no login audit entries.
 - Creating a category or requesting an adjustment is not audit logged.
