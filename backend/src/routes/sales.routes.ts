@@ -7,8 +7,13 @@ export const salesRouter = Router();
 
 salesRouter.use(requireAuth, requirePermission('sales.create'));
 
-salesRouter.post('/', requirePermission('payments.record'), (req, res) => {
-    const { items, receivedMinor, customerId = null } = req.body ?? {};
+const requireDiscountPermission = requirePermission('discounts.apply');
+
+salesRouter.post('/', requirePermission('payments.record'), (req, res, next) => {
+  // Only a sale that asks for a discount needs the discount permission
+  if (req.body?.discountPercent > 0) return requireDiscountPermission(req, res, next);
+  next();
+}, (req, res) => {      const { items, receivedMinor, customerId = null, discountPercent = 0 } = req.body ?? {};
 
   if (
     !Array.isArray(items) || items.length === 0 ||
@@ -29,8 +34,13 @@ salesRouter.post('/', requirePermission('payments.record'), (req, res) => {
     return;
   }
 
+    if (!Number.isInteger(discountPercent) || discountPercent < 0 || discountPercent > 100) {
+    res.status(400).json({ error: 'The discount must be a whole number from 0 to 100' });
+    return;
+  }
+
   try {
-        res.status(201).json(createCashSale(items, receivedMinor, res.locals.user.user_id, customerId));
+        res.status(201).json(createCashSale(items, receivedMinor, res.locals.user.user_id, customerId, discountPercent));
   } catch (err) {
     if (err instanceof SaleError) {
       res.status(409).json({ error: err.message });
