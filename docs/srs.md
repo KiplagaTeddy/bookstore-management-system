@@ -387,7 +387,7 @@ workflows. A Manager must not approve their own request.
 | Process sales | No by default | Yes | Yes | No |
 | Cancel an uncompleted sale | No | Yes | No | No |
 | Record payments | No by default | Yes | Yes | No |
-| Apply permitted discounts | Yes | Yes | Limited | No |
+| Apply permitted discounts | No by default | Yes | Limited | No |
 | Approve exceptional discounts | No | Yes, except own request | No | No |
 | Manage customer records | Yes | Yes | Yes | No |
 | Manage suppliers and purchase orders | Yes | Yes | No | Yes |
@@ -597,15 +597,6 @@ following can be shown:
 19. Only an Administrator can change the cashier discount limit, and the
     change is audited.
 20. The system rejects over-returns, over-refunds, over-receipts,
-    payment totals that do not settle the sale, and self-approval
-    attempts.
-21. A Manager can cancel an uncompleted sale, while a completed sale
-    cannot use that cancellation workflow.
-22. A completed sale generates a receipt that authorized staff can view
-    and reprint.
-23. Only an Administrator can change the cashier discount limit, and the
-    change is audited.
-24. The system rejects over-returns, over-refunds, over-receipts,
     payment totals that do not settle the sale, and self-approval
     attempts.
 
