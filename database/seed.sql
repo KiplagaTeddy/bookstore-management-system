@@ -60,7 +60,7 @@ CROSS JOIN permissions p
 WHERE r.role_name = 'Administrator'
   AND p.permission_name NOT IN (
     'sales.create', 'sales.cancel', 'payments.record', 'returns.process',
-    'discounts.approve', 'refunds.approve', 'inventory.adjust'
+    'discounts.approve', 'refunds.approve', 'inventory.adjust', 'discounts.apply'
   );
 -- -----------------------------------------------------
 -- 3. MANAGER PERMISSIONS
@@ -228,6 +228,9 @@ VALUES
     'demo@example.com',
     'Nairobi, Kenya'
 );
+
+-- Default Cashier discount limit is 0%
+INSERT OR IGNORE INTO system_settings (setting_id) VALUES (1);
 
 COMMIT;
 

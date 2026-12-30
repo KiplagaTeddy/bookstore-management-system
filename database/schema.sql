@@ -514,6 +514,15 @@ CREATE TABLE stock_adjustments (
     CHECK (reviewed_by IS NULL OR reviewed_by <> requested_by)
 );
 
+CREATE TABLE IF NOT EXISTS system_settings (
+    setting_id INTEGER PRIMARY KEY CHECK (setting_id = 1),
+    cashier_discount_limit_percent INTEGER NOT NULL DEFAULT 0
+        CHECK (typeof(cashier_discount_limit_percent) = 'integer'
+               AND cashier_discount_limit_percent BETWEEN 0 AND 100),
+    updated_by INTEGER REFERENCES users(user_id),
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 -- =====================================================
 -- END OF SCHEMA
 -- =====================================================
