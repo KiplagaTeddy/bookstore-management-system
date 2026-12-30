@@ -8,7 +8,7 @@ export const salesRouter = Router();
 salesRouter.use(requireAuth, requirePermission('sales.create'));
 
 salesRouter.post('/', requirePermission('payments.record'), (req, res) => {
-  const { items, receivedMinor } = req.body ?? {};
+    const { items, receivedMinor, customerId = null } = req.body ?? {};
 
   if (
     !Array.isArray(items) || items.length === 0 ||
@@ -24,8 +24,13 @@ salesRouter.post('/', requirePermission('payments.record'), (req, res) => {
     return;
   }
 
+    if (customerId !== null && !(Number.isSafeInteger(customerId) && customerId > 0)) {
+    res.status(400).json({ error: 'The customer ID must be a positive whole number' });
+    return;
+  }
+
   try {
-    res.status(201).json(createCashSale(items, receivedMinor, res.locals.user.user_id));
+        res.status(201).json(createCashSale(items, receivedMinor, res.locals.user.user_id, customerId));
   } catch (err) {
     if (err instanceof SaleError) {
       res.status(409).json({ error: err.message });
@@ -39,9 +44,11 @@ salesRouter.get('/:id', (req, res) => {
   const saleId = Number(req.params.id);
   const sale = db
     .prepare(
-  `SELECT sale_id, receipt_number, sale_date, subtotal_minor,
-          discount_total_minor, total_amount_minor, sale_status
-   FROM sales WHERE sale_id = ?`,
+    `SELECT s.sale_id, s.receipt_number, s.sale_date, s.subtotal_minor,
+          s.discount_total_minor, s.total_amount_minor, s.sale_status,
+          s.customer_id, c.full_name AS customer_name
+   FROM sales s LEFT JOIN customers c ON c.customer_id = s.customer_id
+   WHERE s.sale_id = ?`
 )
     .get(saleId) as object | undefined;
 
