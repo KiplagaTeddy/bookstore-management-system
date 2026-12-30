@@ -282,7 +282,7 @@ implementation tasks and test cases.
 -   **FR-054:** The system shall enforce a configurable discount limit
     for Cashiers.
 -   **FR-055:** Discounts exceeding the Cashier limit shall require
-    Manager approval.
+    Manager approval.A Cashier or Manager submits a request with a mandatory reason, and a different Manager approves or rejects it. Pending requests expire 24 hours after submission. Approved requests must be completed by the original requester within 24 hours of approval. The approved cart and discount cannot be edited. No stock is reserved and no payment is recorded before completion, when stock, availability and prices are rechecked. The sale records the approving Manager and the reason.
 -   **FR-056:** The system shall record the discount amount or rate, the
     user applying it, and the approving Manager where approval is
     required.
@@ -424,7 +424,7 @@ workflows. A Manager must not approve their own request.
     limit. Discounts above that limit require approval by a different
     Manager. The Administrator alone configures the limit and cannot
     approve an exceptional discount solely by virtue of the
-    Administrator role.
+    Administrator role.Permission to create Manager accounts does not give an Administrator approval authority.
 -   **BR-012:** M-Pesa payments must be verified before being marked
     successful.
 -   **BR-013:** A purchase order must reference a valid supplier.
@@ -449,7 +449,7 @@ workflows. A Manager must not approve their own request.
     combined to settle a sale.
 -   **BR-023:** A Manager must not approve their own discount exception,
     return, or refund request. Approval must be performed by a different
-    authorized Manager.
+    authorized Manager.No user may approve their own request.
 -   **BR-024:** Only an Administrator may change the configured Cashier
     discount limit, and every change must be audited.
 -   **BR-025:** A sale may be cancelled through the cancellation
