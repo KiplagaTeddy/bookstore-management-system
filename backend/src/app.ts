@@ -12,6 +12,8 @@ import { purchaseOrdersRouter } from './routes/purchase-orders.routes.js';
 import { salesRouter } from './routes/sales.routes.js';
 import { customersRouter } from './routes/customers.routes.js';
 import { settingsRouter } from './routes/settings.routes.js';
+import { discountRequestsRouter } from './routes/discount-requests.routes.js';
+
 
 export const app = express();
 const port = Number(process.env.PORT) || 3000;
@@ -35,6 +37,7 @@ app.use('/api/purchase-orders', purchaseOrdersRouter);
 app.use('/api/sales', salesRouter);
 app.use('/api/customers', customersRouter);
 app.use('/api/settings', settingsRouter);
+app.use('/api/discount-requests', discountRequestsRouter);
 app.use(notFound);
 app.use(errorHandler);
 

@@ -78,3 +78,76 @@ export function createDiscountRequest(
 
   return save();
 }
+
+export type Decision = 'approved' | 'rejected';
+
+// Returns null when there is no such request
+export function reviewDiscountRequest(requestId: number, decision: Decision, reviewerId: number) {
+  const save = db.transaction(() => {
+    const request = db
+      .prepare(
+        `SELECT requested_by, status, expires_at <= datetime('now') AS expired
+         FROM discount_requests WHERE request_id = ?`,
+      )
+      .get(requestId) as { requested_by: number; status: string; expired: number } | undefined;
+
+    if (!request) return null;
+    if (request.status !== 'pending') throw new SaleError(`This request is already ${request.status}`);
+    if (request.expired) throw new SaleError('This request has expired');
+    if (request.requested_by === reviewerId) throw new SaleError('You cannot review your own request');
+
+    // Approval starts a new 24 hours for completing the sale
+    const reviewed = db
+      .prepare(
+        `UPDATE discount_requests
+         SET status = ?, reviewed_by = ?, reviewed_at = datetime('now'),
+             expires_at = CASE WHEN ? = 'approved' THEN datetime('now', '+24 hours') ELSE expires_at END
+         WHERE request_id = ? AND status = 'pending'
+         RETURNING request_id AS requestId, status, expires_at AS expiresAt`,
+      )
+      .get(decision, reviewerId, decision, requestId) as {
+      requestId: number;
+      status: Decision;
+      expiresAt: string;
+    };
+
+    db.prepare(
+      `INSERT INTO audit_logs (user_id, action, entity_type, entity_id)
+       VALUES (?, ?, 'discount_request', ?)`,
+    ).run(reviewerId, `discount.${decision}`, requestId);
+
+    return reviewed;
+  });
+
+  return save();
+}
+
+// A requesterId limits the list to that user's requests; null lists all
+export function listDiscountRequests(requesterId: number | null) {
+  const requests = db
+    .prepare(
+      `SELECT r.request_id AS requestId, r.requested_by AS requestedById, u.full_name AS requestedBy,
+              c.full_name AS customerName, r.discount_percent AS discountPercent, r.reason,
+              CASE WHEN r.status IN ('pending', 'approved') AND r.expires_at <= datetime('now')
+                   THEN 'expired' ELSE r.status END AS status,
+              m.full_name AS reviewedBy, r.reviewed_at AS reviewedAt,
+              r.expires_at AS expiresAt, r.sale_id AS saleId, r.created_at AS createdAt
+       FROM discount_requests r
+       JOIN users u ON u.user_id = r.requested_by
+       LEFT JOIN users m ON m.user_id = r.reviewed_by
+       LEFT JOIN customers c ON c.customer_id = r.customer_id
+       WHERE ? IS NULL OR r.requested_by = ?
+       ORDER BY r.request_id DESC`,
+    )
+    .all(requesterId, requesterId) as { requestId: number }[];
+
+  const findItems = db.prepare(
+    `SELECT i.product_id AS productId, p.product_name AS productName,
+            i.quantity, i.unit_price_minor AS unitPriceMinor
+     FROM discount_request_items i
+     JOIN products p ON p.product_id = i.product_id
+     WHERE i.request_id = ?`,
+  );
+
+  return requests.map((request) => ({ ...request, items: findItems.all(request.requestId) }));
+}
