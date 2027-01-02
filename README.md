@@ -273,6 +273,10 @@ Send JSON bodies. Money is in **cents**: `150000` means KSh 1,500.00.
 | `POST /api/purchase-orders/:id/receipts` | `purchase_orders.manage` and `goods_receipts.record` | `reference`, `items` (`productId`, `quantity`) |
 | `POST /api/sales` | `sales.create` and `payments.record` | Cash sale: `items` (`productId`, `quantity`), `receivedMinor` |
 | `GET /api/sales/:id` | `sales.create` | Sale and receipt data |
+| `POST /api/discount-requests` | `sales.create` and `discounts.apply` | `items`, `discountPercent`, `reason`, optional `customerId` |
+| `GET /api/discount-requests` | `discounts.apply` | Managers see all requests, others their own |
+| `PATCH /api/discount-requests/:id` | `discounts.approve` and Manager role | `decision`: `approved` or `rejected` |
+| `POST /api/discount-requests/:id/complete` | `sales.create` and `discounts.apply` | `receivedMinor` |
 
 Product `type` is `book`, `stationery`, `school_supply` or `office_supply`.
 
@@ -281,6 +285,17 @@ Example cash sale:
 ```json
 { "items": [{ "productId": 1, "quantity": 2 }], "receivedMinor": 300000 }
 ```
+## Discounts above the limit
+
+A cash sale accepts `discountPercent` up to the limit set by an Administrator. A higher discount needs approval:
+
+1. A Cashier or Manager submits a request with a reason.
+2. A different Manager approves or rejects it within 24 hours.
+3. The original requester completes the approved sale within 24 hours of approval.
+
+No stock is reserved and no payment is recorded before completion. Stock, product availability and prices are checked again then; a changed price needs a new request. The approved cart cannot be edited. Times are in UTC.
+
+These endpoints need migration `005`. A fresh database from `schema.sql` already includes it. They have not yet been tested against a running server.
 
 ## Authentication and roles
 
@@ -306,14 +321,13 @@ Only a user with the **Manager** role can review a stock adjustment, and nobody 
 
 **Built:** the endpoints listed above. Cash sales save the cash received and the product name, so receipts keep the old name after a rename.
 
-**Not built yet:** frontend, M-Pesa, discounts, returns, refunds, sale cancellation, customer management and reports.
+**Not built yet:** frontend, M-Pesa, returns, refunds, sale cancellation and reports.
 
 Cash sales were tested by hand on a database copy: a valid sale, insufficient cash, excessive quantity and a product rename.
 
 ## Known limitations and upcoming work
 
-- An Administrator can create a Manager account and use it to approve, which gets round the separation of duties.
-- There is no permission yet for approving returns.
+- An Administrator can create a Manager account, log in as it and approve stock adjustments or discounts. Account creation is audited, but the system cannot tell who is using an account.- There is no permission yet for approving returns.
 - `docs/srs.md` does not yet reflect the latest role decisions.
 - Seeded stock has no matching stock movements.
 - No login-attempt limit and no login audit entries.
@@ -325,4 +339,4 @@ Cash sales were tested by hand on a database copy: a valid sale, insufficient ca
 - Automated test coverage is very small.
 - Other than the SRS, the files in `docs/` are empty.
 
-**Decisions still open:** the Cashier discount limit, how M-Pesa payments are confirmed, and whether tax is in scope.
+**Decisions still open:** how M-Pesa payments are confirmed, and whether tax is in scope.
