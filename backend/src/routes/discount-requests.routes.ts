@@ -4,6 +4,7 @@ import {
   createDiscountRequest,
   listDiscountRequests,
   reviewDiscountRequest,
+  completeDiscountRequest
 } from '../services/discount-requests.service.js';
 import { SaleError, type CartItem } from '../services/sales.service.js';
 
@@ -98,3 +99,35 @@ discountRequestsRouter.get('/', requirePermission('discounts.apply'), (_req, res
   // Only a Manager sees other people's requests
   res.json(listDiscountRequests(role_name === 'Manager' ? null : user_id));
 });
+
+discountRequestsRouter.post(
+  '/:id/complete',
+  requirePermission('sales.create'),
+  requirePermission('discounts.apply'),
+  (req, res) => {
+    const requestId = Number(req.params.id);
+    const { receivedMinor } = req.body ?? {};
+
+    if (!Number.isSafeInteger(requestId) || !Number.isSafeInteger(receivedMinor) || receivedMinor < 0) {
+      res.status(400).json({ error: 'Give the cash received' });
+      return;
+    }
+
+    try {
+      const sale = completeDiscountRequest(requestId, receivedMinor, res.locals.user.user_id);
+
+      if (!sale) {
+        res.status(404).json({ error: 'Discount request not found' });
+        return;
+      }
+
+      res.status(201).json(sale);
+    } catch (err) {
+      if (err instanceof SaleError) {
+        res.status(409).json({ error: err.message });
+        return;
+      }
+      throw err;
+    }
+  },
+);

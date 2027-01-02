@@ -1,5 +1,5 @@
 import { db } from '../config/database.js';
-import { SaleError, type CartItem } from './sales.service.js';
+import { buildLines, recordSale, SaleError, type CartItem } from './sales.service.js';
 
 type Product = { product_name: string; selling_price_minor: number; quantity_in_stock: number };
 
@@ -150,4 +150,66 @@ export function listDiscountRequests(requesterId: number | null) {
   );
 
   return requests.map((request) => ({ ...request, items: findItems.all(request.requestId) }));
+}
+
+// Returns null when there is no such request
+export function completeDiscountRequest(requestId: number, receivedMinor: number, userId: number) {
+  const save = db.transaction(() => {
+    const request = db
+      .prepare(
+        `SELECT requested_by, customer_id, discount_percent, reason, status, reviewed_by,
+                expires_at <= datetime('now') AS expired
+         FROM discount_requests WHERE request_id = ?`,
+      )
+      .get(requestId) as
+      | {
+          requested_by: number;
+          customer_id: number | null;
+          discount_percent: number;
+          reason: string;
+          status: string;
+          reviewed_by: number;
+          expired: number;
+        }
+      | undefined;
+
+    if (!request) return null;
+    if (request.requested_by !== userId) throw new SaleError('Only the requester can complete this sale');
+    if (request.status !== 'approved') throw new SaleError(`This request is ${request.status}, not approved`);
+    if (request.expired) throw new SaleError('This approval has expired');
+
+    // The cart comes from the approved request, never from the browser
+    const items = db
+      .prepare(
+        `SELECT product_id AS productId, quantity, unit_price_minor AS approvedPrice
+         FROM discount_request_items WHERE request_id = ?`,
+      )
+      .all(requestId) as (CartItem & { approvedPrice: number })[];
+
+    const lines = buildLines(items, request.discount_percent);
+
+    for (const [index, line] of lines.entries()) {
+      if (line.price !== items[index]!.approvedPrice) {
+        throw new SaleError(`The price of ${line.name} has changed. Submit a new request`);
+      }
+    }
+
+    const sale = recordSale(
+      lines,
+      receivedMinor,
+      userId,
+      request.customer_id,
+      { percent: request.discount_percent, requestId, approvedBy: request.reviewed_by },
+      { approvedBy: request.reviewed_by, reason: request.reason },
+    );
+
+    db.prepare(
+      `UPDATE discount_requests SET status = 'completed', sale_id = ?
+       WHERE request_id = ? AND status = 'approved'`,
+    ).run(sale.saleId, requestId);
+
+    return sale;
+  });
+
+  return save();
 }
