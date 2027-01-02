@@ -271,12 +271,17 @@ Send JSON bodies. Money is in **cents**: `150000` means KSh 1,500.00.
 | `POST /api/purchase-orders` | `purchase_orders.manage` | `supplierId`, `items` (`productId`, `quantity`, `unitCostMinor`) |
 | `PATCH /api/purchase-orders/:id/submit` | `purchase_orders.manage` | Submit a draft |
 | `POST /api/purchase-orders/:id/receipts` | `purchase_orders.manage` and `goods_receipts.record` | `reference`, `items` (`productId`, `quantity`) |
-| `POST /api/sales` | `sales.create` and `payments.record` | Cash sale: `items` (`productId`, `quantity`), `receivedMinor` |
+| `POST /api/sales` | `sales.create` and `payments.record` | Cash sale: `items` (`productId`, `quantity`), `receivedMinor`, optional `customerId` and `discountPercent`. A discount also needs `discounts.apply` |
 | `GET /api/sales/:id` | `sales.create` | Sale and receipt data |
 | `POST /api/discount-requests` | `sales.create` and `discounts.apply` | `items`, `discountPercent`, `reason`, optional `customerId` |
 | `GET /api/discount-requests` | `discounts.apply` | Managers see all requests, others their own |
 | `PATCH /api/discount-requests/:id` | `discounts.approve` and Manager role | `decision`: `approved` or `rejected` |
 | `POST /api/discount-requests/:id/complete` | `sales.create` and `discounts.apply` | `receivedMinor` |
+| `GET /api/customers?search=` | `customers.manage` | List or search by name, phone or email |
+| `POST /api/customers` | `customers.manage` | `fullName`, optional `phone`, `email` |
+| `PATCH /api/customers/:id` | `customers.manage` | `fullName`, `phone`, `email`; omitted fields are unchanged |
+| `GET /api/settings/discount-limit` | `system.configure` | Current limit |
+| `PUT /api/settings/discount-limit` | `system.configure` | `percent`, a whole number from 0 to 100 |
 
 Product `type` is `book`, `stationery`, `school_supply` or `office_supply`.
 
@@ -292,6 +297,8 @@ A cash sale accepts `discountPercent` up to the limit set by an Administrator. A
 1. A Cashier or Manager submits a request with a reason.
 2. A different Manager approves or rejects it within 24 hours.
 3. The original requester completes the approved sale within 24 hours of approval.
+
+The limit starts at 0%, applies to Managers as well as Cashiers, and changes to it are audited. Completed sales keep their stored amounts when it changes.
 
 No stock is reserved and no payment is recorded before completion. Stock, product availability and prices are checked again then; a changed price needs a new request. The approved cart cannot be edited. Times are in UTC.
 
@@ -312,6 +319,10 @@ Main permissions from `seed.sql`, for the features built so far:
 | `inventory.reports.view` | Yes | Yes | | |
 | `suppliers.manage`, `purchase_orders.manage`, `goods_receipts.record` | Yes | Yes | | Yes |
 | `sales.create`, `payments.record` | | Yes | Yes | |
+| `customers.manage` | Yes | Yes | Yes | |
+| `system.configure` | Yes | | | |
+| `discounts.apply` | | Yes | Yes | |
+| `discounts.approve` | | Yes | | |
 
 Administrators can submit stock adjustment requests but cannot approve them.
 
@@ -327,7 +338,8 @@ Cash sales were tested by hand on a database copy: a valid sale, insufficient ca
 
 ## Known limitations and upcoming work
 
-- An Administrator can create a Manager account, log in as it and approve stock adjustments or discounts. Account creation is audited, but the system cannot tell who is using an account.- There is no permission yet for approving returns.
+- An Administrator can create a Manager account, log in as it and approve stock adjustments or discounts. Account creation is audited, but the system cannot tell who is using an account.
+- There is no permission yet for approving returns.
 - `docs/srs.md` does not yet reflect the latest role decisions.
 - Seeded stock has no matching stock movements.
 - No login-attempt limit and no login audit entries.
