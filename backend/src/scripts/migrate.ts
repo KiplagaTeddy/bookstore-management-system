@@ -1,11 +1,16 @@
 import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
 import Database from 'better-sqlite3';
-import { loadMigrations, migrate, pendingMigrations } from '../database/migrator.js';
+import { loadMigrations, migrate, pendingMigrations, baseline } from '../database/migrator.js';
 
-const [command, path] = process.argv.slice(2);
+const [command, path, version] = process.argv.slice(2);
 
-if ((command !== 'status' && command !== 'migrate') || !path) {
+const valid =
+  command === 'status' || command === 'migrate' || (command === 'baseline' && version);
+
+if (!valid || !path) {
   console.error('Usage: tsx src/scripts/migrate.ts <status|migrate> <database-file>');
+  console.error('       tsx src/scripts/migrate.ts baseline <database-file> <4|5>');
   process.exit(1);
 }
 
@@ -19,6 +24,12 @@ try {
     for (const m of all) {
       console.log(`${m.name}: ${pending.includes(m) ? 'not recorded' : 'recorded'}`);
     }
+    } else if (command === 'baseline') {
+    const schema = new URL('../../../database/schema.sql', import.meta.url);
+    const reference = new Database(':memory:');
+    reference.exec(readFileSync(schema, 'utf8'));
+    console.log(`Baselined: ${baseline(db, reference, all, Number(version)).join(', ')}`);
+    reference.close();
   } else {
     const applied = migrate(db, all);
     console.log(applied.length ? `Applied: ${applied.join(', ')}` : 'Nothing to apply');
